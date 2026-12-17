@@ -92,6 +92,36 @@ function acmeGroup() {
 }
 
 describe("openInNewTab", () => {
+  it("only reports active reuse when opening the issue would keep focus on this tab", () => {
+    const getAdapter = renderProvider();
+    const issue = "/acme/issues/ACM-1";
+    const inboxId = acmeGroup().activeTabId;
+    act(() => getAdapter().push("/acme/inbox?issue=ACM-1"));
+    expect(getAdapter().wouldReuseActiveTab!(issue)).toBe(false);
+
+    act(() => getAdapter().openInNewTab!(issue, "ACM-1", { activate: true }));
+    const issueId = acmeGroup().activeTabId;
+    expect(issueId).not.toBe(inboxId);
+    expect(getAdapter().wouldReuseActiveTab!(issue)).toBe(true);
+    expect(getAdapter().wouldReuseActiveTab!("/butter/issues/ACM-1")).toBe(false);
+
+    act(() => useTabStore.getState().setActiveTab(inboxId));
+    expect(getAdapter().wouldReuseActiveTab!(issue)).toBe(false);
+    act(() => getAdapter().openInNewTab!(issue, "ACM-1", { activate: true }));
+    expect(acmeGroup().activeTabId).toBe(issueId);
+    expect(acmeGroup().tabs).toHaveLength(2);
+  });
+
+  it("uses the tab store's issue aliases and resource keys for active reuse", () => {
+    const uuid = "01a08a00-0000-7000-8000-000000000001";
+    const store = useTabStore.getState();
+    const id = store.openTab(`/acme/issues/${uuid}#comment-1`, "ACM-1", { activate: true });
+    store.rememberIssueIdentity(id, uuid, "ACM-1");
+    const getAdapter = renderProvider();
+    expect(getAdapter().wouldReuseActiveTab!("/acme/issues/ACM-1")).toBe(true);
+    expect(getAdapter().wouldReuseActiveTab!("/acme/issues/ACM-1?view=other")).toBe(false);
+  });
+
   it("opens a background tab (active tab unchanged) for a same-workspace path", () => {
     const getAdapter = renderProvider();
     const activeBefore = acmeGroup().activeTabId;

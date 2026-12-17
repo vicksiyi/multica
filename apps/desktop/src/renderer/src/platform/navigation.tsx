@@ -11,6 +11,7 @@ import {
   getActiveTab,
   splitTabUrl,
   useActiveTabUrl,
+  wouldReuseActiveTab,
 } from "@/stores/tab-store";
 import { useWindowOverlayStore } from "@/stores/window-overlay-store";
 import {
@@ -244,6 +245,7 @@ export function DesktopNavigationProvider({
       // The tab's URL is the only place the fragment survives on desktop: the
       // renderer's own `window.location` is the packaged file:// page.
       hash: location.hash,
+      wouldReuseActiveTab: (path) => wouldReuseActiveTab(useTabStore.getState(), path),
       openInNewTab: (
         path: string,
         title?: string,

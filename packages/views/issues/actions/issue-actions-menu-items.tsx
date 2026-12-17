@@ -43,6 +43,7 @@ import {
   PRIORITY_CONFIG,
 } from "@multica/core/issues/config";
 import { useWorkspaceId } from "@multica/core/hooks";
+import { issueRouteRef, useWorkspacePaths } from "@multica/core/paths";
 import { useIssueUnread, useMarkIssueRead, useMarkIssueUnread } from "@multica/core/issues/unread";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
@@ -68,6 +69,7 @@ import { InboxRestoreMenuItem } from "./inbox-restore";
 import { IssueSnoozeMenuItem } from "./issue-snooze-menu";
 import { PluginHookMenuItems, PluginModalMenuItems } from "../../plugins";
 import { useLocale, useT } from "../../i18n";
+import { useNavigation } from "../../navigation";
 
 export { contextPrimitives, dropdownPrimitives, type MenuPrimitives };
 
@@ -111,6 +113,8 @@ export function IssueActionsMenuItems({
   const locale = useLocale();
   const formatDate = (date: string) => formatDateOnly(date, { month: "short", day: "numeric" }, locale);
   const wsId = useWorkspaceId();
+  const paths = useWorkspacePaths();
+  const { wouldReuseActiveTab } = useNavigation();
   const { canDelete, offersDelete } = useIssueDeletion(wsId);
   // A guest (MUL-9420) changes nothing about an issue: the menu keeps only
   // what the server lets it do — open, pin, copy, mark read.
@@ -400,13 +404,12 @@ export function IssueActionsMenuItems({
         </>
       )}
 
-      {/* Leads the "do something with this issue itself" group: the only
-          discoverable way to open an issue elsewhere for users who don't know
-          modifier-click, so it sits above the copy actions. */}
-      <P.Item onClick={openInNewTab}>
-        <ExternalLink className="h-3.5 w-3.5" />
-        {t(($) => $.actions.open_in_new_tab)}
-      </P.Item>
+      {!wouldReuseActiveTab?.(paths.issueDetail(issueRouteRef(issue))) && (
+        <P.Item onClick={openInNewTab}>
+          <ExternalLink className="h-3.5 w-3.5" />
+          {t(($) => $.actions.open_in_new_tab)}
+        </P.Item>
+      )}
       {openInNewWindow && (
         <P.Item onClick={openInNewWindow}>
           <AppWindow className="h-3.5 w-3.5" />

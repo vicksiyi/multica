@@ -1998,6 +1998,13 @@ export function getActiveTab(s: TabStore): TabSession | null {
   return group.tabs.find((t) => t.id === group.activeTabId) ?? null;
 }
 
+export function wouldReuseActiveTab(s: TabStore, path: string): boolean {
+  if (!s.activeWorkspaceSlug) return false;
+  const group = s.byWorkspace[s.activeWorkspaceSlug];
+  const clean = sanitizeTabPath(path);
+  return !!group && !!clean && findTabForUrl(group, clean)?.id === group.activeTabId;
+}
+
 /**
  * The active workspace's tab group, or null when no workspace is active.
  *

@@ -107,7 +107,13 @@ const { openInNewTabMock, openInDesktopMock, getShareableUrlMock, navState } = v
   openInNewTabMock: vi.fn(),
   openInDesktopMock: vi.fn(),
   getShareableUrlMock: vi.fn((p: string) => `https://app.example${p}`),
-  navState: { hasOpenInNewTab: true, hasOpenInDesktop: false, pathname: "/test/issues/issue-1", hash: "" },
+  navState: {
+    hasOpenInNewTab: true,
+    hasOpenInDesktop: false,
+    pathname: "/test/issues/issue-1",
+    hash: "",
+    wouldReuseActiveTab: vi.fn(),
+  },
 }));
 
 vi.mock("../../../navigation", () => ({
@@ -118,7 +124,10 @@ vi.mock("../../../navigation", () => ({
     hash: navState.hash,
     back: vi.fn(),
     replace: vi.fn(),
-    ...(navState.hasOpenInNewTab ? { openInNewTab: openInNewTabMock } : {}),
+    ...(navState.hasOpenInNewTab ? {
+      openInNewTab: openInNewTabMock,
+      wouldReuseActiveTab: navState.wouldReuseActiveTab,
+    } : {}),
     ...(navState.hasOpenInDesktop ? { openInDesktop: openInDesktopMock } : {}),
     getShareableUrl: getShareableUrlMock,
   }),
@@ -223,6 +232,7 @@ beforeEach(() => {
   openInDesktopMock.mockReset();
   getShareableUrlMock.mockClear();
   navState.hasOpenInNewTab = true;
+  navState.wouldReuseActiveTab.mockReset().mockReturnValue(false);
   navState.hasOpenInDesktop = false;
   navState.pathname = "/test/issues/issue-1";
   navState.hash = "";
@@ -567,7 +577,7 @@ describe("IssueActionsDropdown", () => {
 });
 
 describe("Open in new tab", () => {
-  async function openMenuAndClickOpenInNewTab() {
+  async function openMenu() {
     render(
       wrap(
         <IssueActionsDropdown
@@ -577,15 +587,23 @@ describe("Open in new tab", () => {
       ),
     );
     fireEvent.click(screen.getByTestId("trigger"));
-    fireEvent.click(await screen.findByText("Open in new tab"));
+    await screen.findByText("Pin to sidebar");
   }
+
+  it("hides the command when Desktop would only refocus the active issue", async () => {
+    navState.wouldReuseActiveTab.mockReturnValue(true);
+    await openMenu();
+    expect(navState.wouldReuseActiveTab).toHaveBeenCalledWith("/test/issues/TES-1");
+    expect(screen.queryByText("Open in new tab")).not.toBeInTheDocument();
+  });
 
   it("uses the desktop adapter and focuses the new tab", async () => {
     const windowOpen = vi
       .spyOn(window, "open")
       .mockReturnValue(null as unknown as Window);
 
-    await openMenuAndClickOpenInNewTab();
+    await openMenu();
+    fireEvent.click(screen.getByText("Open in new tab"));
 
     // `activate: true` — an explicit CTA moves the user into the new context,
     // unlike modifier-click, which stashes a background tab. The path carries
@@ -603,11 +621,13 @@ describe("Open in new tab", () => {
 
   it("falls back to a browser tab when the adapter is absent (web)", async () => {
     navState.hasOpenInNewTab = false;
+    navState.pathname = "/test/issues/TES-1";
     const windowOpen = vi
       .spyOn(window, "open")
       .mockReturnValue(null as unknown as Window);
 
-    await openMenuAndClickOpenInNewTab();
+    await openMenu();
+    fireEvent.click(screen.getByText("Open in new tab"));
 
     expect(openInNewTabMock).not.toHaveBeenCalled();
     expect(getShareableUrlMock).toHaveBeenCalledWith("/test/issues/TES-1");
